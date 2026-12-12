@@ -1,0 +1,165 @@
+version: "3.8"
+
+services:
+  __APP_ID__:
+    # DashGate 1.5.11 is a self-hosted,
+    # sign-in-protected dashboard and
+    # application gateway by Khak1s:
+    # register your web services
+    # manually in the admin panel,
+    # organise them into categories,
+    # control which user groups see
+    # each app, and see background
+    # health status for the app URLs
+    # you configure. Packaged
+    # unmodified from the upstream
+    # author's Docker Hub image
+    # khak1s/dashgate:1.5.11, version-
+    # pinned for amd64 and arm64
+    # (verified from the Docker Hub
+    # API), not latest. One container
+    # (single Go binary on Alpine,
+    # embedded SQLite); no external
+    # database is needed. Licence: MIT
+    # (upstream LICENSE bundled
+    # verbatim as upstream-LICENSE.txt);
+    # DashGate is developed by Khak1s
+    # and its contributors.
+    image: khak1s/dashgate:1.5.11
+    container_name: __APP_ID__
+    restart: unless-stopped
+    # One mount inside the single app
+    # data folder: /config holds
+    # config.yaml (the manually
+    # registered app catalog, mode
+    # 600), dashgate.db (SQLite:
+    # local accounts as bcrypt
+    # password hashes, sessions,
+    # audit log, system settings and
+    # the auto-generated AES-256
+    # encryption key that encrypts
+    # stored LDAP/OIDC secrets at
+    # rest; the key is generated on
+    # first start, persisted in the
+    # database and never printed to
+    # the log), and icons/ (bundled
+    # icons seeded on first run plus
+    # any an admin uploads). Privacy:
+    # all of this stays in the app
+    # data folder on this NAS only,
+    # until an admin deletes users or
+    # apps, and deleting the app data
+    # folder deletes the whole
+    # dashboard; keep the folder and
+    # any backup of it private,
+    # because the database holds
+    # password hashes and the
+    # encryption key.
+    volumes:
+      - /Volume1/DockerAppData/__APP_ID__/config:/config
+    # Web interface:
+    # http://<NAS>:18677/ (port 1738
+    # inside the container). No other
+    # port is published. This package
+    # serves plain HTTP: completing
+    # the setup wizard over HTTP
+    # stores the session cookie
+    # without the Secure flag so LAN
+    # logins work, which means
+    # session cookies travel
+    # unencrypted on your LAN. Keep
+    # the port on your trusted LAN or
+    # put your own HTTPS reverse
+    # proxy in front of it, never
+    # publish it directly to the
+    # internet, and enable the
+    # secure-cookie option in the
+    # admin settings if you add HTTPS.
+    ports:
+      - "18677:1738"
+    # Authentication, verified live:
+    # on first start the app redirects
+    # to a setup wizard where you
+    # create the first administrator
+    # account yourself (local
+    # accounts; password at least 8
+    # characters). There is no default
+    # account and no fixed default
+    # password, and the wizard closes
+    # permanently once setup is
+    # completed, so complete it
+    # immediately after installing.
+    # There is no public self-
+    # registration; an admin creates
+    # further local users. LDAP,
+    # OIDC, reverse-proxy
+    # authentication, LLDAP and API
+    # keys are optional and stay off
+    # until an admin configures them.
+    # Automatic discovery from
+    # Docker, Traefik, Nginx, Nginx
+    # Proxy Manager, Caddy or Unraid
+    # is off by default in this
+    # package and no Docker socket is
+    # mounted; apps are registered
+    # manually unless an admin
+    # configures a discovery source.
+    # Third-party API disclosure: no
+    # telemetry, analytics or update
+    # check, and the server sends
+    # nothing to the developers by
+    # default. It periodically
+    # requests the app URLs you
+    # register for health status, and
+    # only contacts LDAP, OIDC, LLDAP
+    # or discovery endpoints an admin
+    # configures. In your browser,
+    # the optional weather widget
+    # queries Open-Meteo
+    # (geocoding-api.open-meteo.com
+    # and api.open-meteo.com) with
+    # the city or coordinates you
+    # enter, and the admin icon
+    # picker can fetch icon lists and
+    # icons from cdn.jsdelivr.net
+    # (homarr-labs/dashboard-icons)
+    # when you use it; app icons and
+    # links you configure load from
+    # wherever they point. PUID/PGID
+    # are the upstream entrypoint's
+    # ownership settings (1000:1000);
+    # no secret is set here.
+    environment:
+      - TZ=${TZ:-Asia/Shanghai}
+      - no_proxy=127.0.0.1,localhost
+      - PUID=1000
+      - PGID=1000
+    # The upstream entrypoint must
+    # start as root to chown the app
+    # data folder to PUID/PGID
+    # 1000:1000; it then drops
+    # privileges with su-exec and the
+    # DashGate server runs as the
+    # unprivileged dashgate user
+    # (uid 1000). The server process
+    # itself never runs as root.
+    user: "0:0"
+    # The image's own health probe
+    # (busybox wget against the
+    # unauthenticated /health
+    # endpoint, which returns the
+    # version as JSON), restated here
+    # because the OCI image config
+    # does not carry the Dockerfile
+    # HEALTHCHECK.
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-T", "5", "-O", "/dev/null", "http://127.0.0.1:1738/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+x-app-meta:
+  web:
+    port: 18677
+    protocol: http

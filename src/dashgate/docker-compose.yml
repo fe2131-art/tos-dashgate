@@ -134,16 +134,13 @@ services:
       - no_proxy=127.0.0.1,localhost
       - PUID=1000
       - PGID=1000
-    # The upstream entrypoint must
-    # start as root to chown the app
-    # data folder to PUID/PGID
-    # 1000:1000; it then drops
-    # privileges with su-exec and the
-    # DashGate server runs as the
-    # unprivileged dashgate user
-    # (uid 1000). The server process
-    # itself never runs as root.
-    user: "0:0"
+    # Non-root: the container runs as the unprivileged
+    # dashgate user (uid 1000). The upstream entrypoint
+    # chowns the app data folder, which the installer
+    # already owns to this user, then drops privileges with
+    # su-exec; the DashGate server itself never runs as
+    # root.
+    user: "1000:1000"
     # The image's own health probe
     # (busybox wget against the
     # unauthenticated /health
